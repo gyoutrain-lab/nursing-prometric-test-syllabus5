@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SCFHS Adaptive Training System</title>
+
+<style>
+body { font-family: Arial; background:#f4f6f8; padding:20px; }
+.question { background:#fff; padding:15px; border-radius:8px; margin-top:15px; }
+.options label { display:block; margin:6px 0; cursor:pointer; }
+button { margin-top:10px; padding:10px 16px; }
+.feedback { margin-top:10px; padding:10px; border-radius:6px; }
+.correct { background:#e7f6ec; }
+.incorrect { background:#fdecea; }
+.panel { margin-top:20px; padding:15px; background:#fff; border-radius:8px; }
+.timer { font-size:20px; color:#c0392b; }
+</style>
+</head>
+
+<body>
+
+<h1>SCFHS Adaptive Training Engine (100 Items)</h1>
+
+<p><strong>Name:</strong></p>
+<input type="text" id="name">
+
+<div class="timer" id="timer">180</div>
+
+<div id="quiz"></div>
+
+<div class="panel" id="analytics"></div>
+
+<script>
+
+// ================= STATE =================
+let index=0;
+let score=0;
+
+let errors={
+DELAY:0,
+SCOPE:0,
+ABC:0
+};
+
+// ================= CORE BANK =================
+const coreBank = [
+
+{q:"Patient suddenly becomes cyanotic.",o:["Document","Apply oxygen","Call MD","Reassure"],a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ ABC priority — oxygen first",
+C:"❌ Scope trap",
+D:"❌ Unsafe"
+},e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}},
+
+{q:"Medication label unclear.",o:["Give","Clarify order","Call MD","Document"],a:"B",
+r:{
+A:"❌ Unsafe",
+B:"✔ Safe practice",
+C:"❌ Scope trap",
+D:"❌ Delay"
+},e:{A:"SAFETY",C:"SCOPE",D:"DELAY"}},
+
+{q:"Patient choking.",o:["Document","Encourage cough","Clear airway","Call MD"],a:"C",
+r:{
+A:"❌ Delay",
+B:"❌ Partial",
+C:"✔ ABC airway",
+D:"❌ Scope"
+},e:{A:"DELAY",B:"ASSESSMENT",D:"SCOPE"}},
+
+{q:"Low BP reported.",o:["Document","Recheck","Call MD","Ignore"],a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ Validate data",
+C:"❌ Scope",
+D:"❌ Unsafe"
+},e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}},
+
+{q:"Chest pain.",o:["Wait ECG","Give oxygen","Document","Call MD"],a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ Immediate action",
+C:"❌ Delay",
+D:"❌ Scope"
+},e:{A:"DELAY",C:"DELAY",D:"SCOPE"}}
+
+];
+
+// ================= GENERATE 100 =================
+let bank=[];
+for(let i=0;i<100;i++){
+bank.push(coreBank[i % coreBank.length]);
+}
+
+// ================= ADAPTIVE =================
+function getAdaptiveQuestion(){
+
+if(errors.ABC>1){
+return {
+q:"Patient not breathing.",
+o:["Document","Start airway support","Call MD","Wait"],
+a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ ABC lifesaving",
+C:"❌ Scope",
+D:"❌ Unsafe"
+},
+e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}
+};
+}
+
+if(errors.SCOPE>2){
+return {
+q:"Severe pain no order.",
+o:["Call MD","Non-drug relief","Document","Wait"],
+a:"B",
+r:{
+A:"❌ Scope trap",
+B:"✔ Within scope",
+C:"❌ Delay",
+D:"❌ Delay"
+},
+e:{A:"SCOPE",C:"DELAY",D:"DELAY"}
+};
+}
+
+return bank[index];
+}
+
+// ================= RENDER =================
+function render(){
+const q=getAdaptiveQuestion();
+
+let html=`<div class="question">
+<p><strong>Q${index+1}</strong>: ${q.q}</p>`;
+
+q.o.forEach((opt,i)=>{
+const L=["A","B","C","D"][i];
+html+=`<label><input type="radio" name="q" value="${L}"> ${opt}</label>`;
+});
+
+html+=`<button onclick="submitAnswer()">Submit</button>
+<div id="feedback"></div>
+</div>`;
+
+document.getElementById("quiz").innerHTML=html;
+window.currentQ=q;
+}
+
+// ================= SUBMIT =================
+function submitAnswer(){
+const sel=document.querySelector('input[name="q"]:checked');
+if(!sel) return;
+
+const fb=document.getElementById("feedback");
+const q=window.currentQ;
+
+if(sel.value===q.a){
+score++;
+fb.className="feedback correct";
+fb.innerHTML="✔ Correct<br>"+q.r[sel.value];
+}else{
+fb.className="feedback incorrect";
+fb.innerHTML="❌ Incorrect<br>"+q.r[sel.value];
+
+const tag=q.e[sel.value];
+if(tag && errors[tag]!==undefined) errors[tag]++;
+}
+
+// FULL rationale
+fb.innerHTML+="<hr>";
+for(let k in q.r){
+fb.innerHTML+=q.r[k]+"<br>";
+}
+
+index++;
+
+updateAnalytics();
+
+setTimeout(render,1500);
+}
+
+// ================= ANALYTICS =================
+function updateAnalytics(){
+
+let prediction="BORDERLINE";
+
+if(errors.ABC>1) prediction="HIGH RISK FAIL (ABC)";
+else if(errors.SCOPE>5) prediction="HIGH RISK FAIL (Scope)";
+else if(errors.DELAY>10) prediction="HIGH RISK FAIL (Delay)";
+else if(score>70) prediction="READY";
+
+document.getElementById("analytics").innerHTML=`
+<h3>Trainer Panel</h3>
+<p>Score: ${score}</p>
+<p>Delay: ${errors.DELAY}</p>
+<p>Scope: ${errors.SCOPE}</p>
+<p>ABC: ${errors.ABC}</p>
+<p><strong>Prediction: ${prediction}</strong></p>
+`;
+}
+
+// ================= TIMER =================
+let time=180;
+setInterval(()=>{
+time--;
+document.getElementById("timer").innerText=time;
+
+if(time<=0){
+document.body.innerHTML=`
+<h2>Finished</h2>
+<p>Score: ${score}</p>
+<p>Delay:${errors.DELAY} Scope:${errors.SCOPE} ABC:${errors.ABC}</p>
+`;
+}
+},1000);
+
+// INIT
+render();
+
+</script>
+
+</body>
+</html>
