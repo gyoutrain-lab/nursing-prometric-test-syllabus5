@@ -2,139 +2,244 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>SCFHS Adaptive Training System</title>
+<title>SCFHS Prometric HARD Test</title>
 
 <style>
 body { font-family: Arial; background:#f4f6f8; padding:20px; }
-.question { background:#fff; padding:15px; border-radius:8px; margin-top:15px; }
+.question { margin-top:20px; padding:15px; background:#fff; border-radius:8px; }
 .options label { display:block; margin:6px 0; cursor:pointer; }
 button { margin-top:10px; padding:10px 16px; }
 .feedback { margin-top:10px; padding:10px; border-radius:6px; }
 .correct { background:#e7f6ec; }
 .incorrect { background:#fdecea; }
-.panel { margin-top:20px; padding:15px; background:#fff; border-radius:8px; }
-.timer { font-size:20px; color:#c0392b; }
+.hidden { display:none; }
 </style>
 </head>
 
 <body>
 
-<h1>SCFHS Adaptive Training Engine (100 Items)</h1>
+<h1>SCFHS HARD Training Test</h1>
 
-<p><strong>Name:</strong></p>
+<p><strong>Candidate Name:</strong></p>
 <input type="text" id="name">
-
-<div class="timer" id="timer">180</div>
 
 <div id="quiz"></div>
 
-<div class="panel" id="analytics"></div>
-
 <script>
 
-// ================= STATE =================
-let index=0;
-let score=0;
+let current = 0;
 
-let errors={
-DELAY:0,
-SCOPE:0,
-ABC:0
-};
+// ================= REAL BANK =================
+const bank = [
 
-// ================= CORE BANK =================
-const coreBank = [
-
-{q:"Patient suddenly becomes cyanotic.",o:["Document","Apply oxygen","Call MD","Reassure"],a:"B",
-r:{
-A:"❌ Delay",
-B:"✔ ABC priority — oxygen first",
-C:"❌ Scope trap",
-D:"❌ Unsafe"
-},e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}},
-
-{q:"Medication label unclear.",o:["Give","Clarify order","Call MD","Document"],a:"B",
-r:{
-A:"❌ Unsafe",
-B:"✔ Safe practice",
-C:"❌ Scope trap",
-D:"❌ Delay"
-},e:{A:"SAFETY",C:"SCOPE",D:"DELAY"}},
-
-{q:"Patient choking.",o:["Document","Encourage cough","Clear airway","Call MD"],a:"C",
-r:{
-A:"❌ Delay",
-B:"❌ Partial",
-C:"✔ ABC airway",
-D:"❌ Scope"
-},e:{A:"DELAY",B:"ASSESSMENT",D:"SCOPE"}},
-
-{q:"Low BP reported.",o:["Document","Recheck","Call MD","Ignore"],a:"B",
-r:{
-A:"❌ Delay",
-B:"✔ Validate data",
-C:"❌ Scope",
-D:"❌ Unsafe"
-},e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}},
-
-{q:"Chest pain.",o:["Wait ECG","Give oxygen","Document","Call MD"],a:"B",
-r:{
-A:"❌ Delay",
-B:"✔ Immediate action",
-C:"❌ Delay",
-D:"❌ Scope"
-},e:{A:"DELAY",C:"DELAY",D:"SCOPE"}}
-
-];
-
-// ================= GENERATE 100 =================
-let bank=[];
-for(let i=0;i<100;i++){
-bank.push(coreBank[i % coreBank.length]);
-}
-
-// ================= ADAPTIVE =================
-function getAdaptiveQuestion(){
-
-if(errors.ABC>1){
-return {
-q:"Patient not breathing.",
-o:["Document","Start airway support","Call MD","Wait"],
+{q:"Post-op patient with SpO₂ 88% suddenly dyspneic.",
+o:["Encourage deep breathing","Apply oxygen","Call physician","Document"],
 a:"B",
 r:{
-A:"❌ Delay",
-B:"✔ ABC lifesaving",
-C:"❌ Scope",
-D:"❌ Unsafe"
-},
-e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}
-};
-}
+A:"❌ Not enough for hypoxia",
+B:"✔ Immediate oxygen (ABC)",
+C:"❌ Scope delay",
+D:"❌ Delay"
+}},
 
-if(errors.SCOPE>2){
-return {
-q:"Severe pain no order.",
-o:["Call MD","Non-drug relief","Document","Wait"],
+{q:"IV fluid infusing too fast.",
+o:["Slow infusion","Stop IV","Call physician","Document"],
+a:"A",
+r:{
+A:"✔ Correct adjustment",
+B:"❌ Overreaction",
+C:"❌ Scope delay",
+D:"❌ Delay"
+}},
+
+{q:"Blood transfusion causes chills.",
+o:["Continue transfusion","Stop transfusion","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Unsafe",
+B:"✔ Stop immediately",
+C:"❌ Scope delay",
+D:"❌ Delay"
+}},
+
+{q:"Confused patient attempting to get out of bed.",
+o:["Restrain","Call physician","Assist and ensure safety","Document"],
+a:"C",
+r:{
+A:"❌ Over-action",
+B:"❌ Scope",
+C:"✔ Safety first",
+D:"❌ Delay"
+}},
+
+{q:"Medication order illegible.",
+o:["Give medication","Clarify order","Ask another nurse","Delay medication"],
+a:"B",
+r:{
+A:"❌ Unsafe",
+B:"✔ Correct safety action",
+C:"❌ Not authoritative",
+D:"❌ Delay"
+}},
+
+{q:"Patient becomes unresponsive.",
+o:["Check airway","Call physician","Document","Reassess later"],
+a:"A",
+r:{
+A:"✔ ABC priority",
+B:"❌ Scope delay",
+C:"❌ Delay",
+D:"❌ Delay"
+}},
+
+{q:"Severe pain no order.",
+o:["Call physician","Non-drug relief","Document","Ignore"],
 a:"B",
 r:{
 A:"❌ Scope trap",
 B:"✔ Within scope",
 C:"❌ Delay",
-D:"❌ Delay"
-},
-e:{A:"SCOPE",C:"DELAY",D:"DELAY"}
-};
-}
+D:"❌ Unsafe"
+}},
 
-return bank[index];
-}
+{q:"Urinary catheter no output.",
+o:["Increase fluids","Assess catheter","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Premature",
+B:"✔ Check obstruction",
+C:"❌ Scope",
+D:"❌ Delay"
+}},
+
+{q:"Patient choking cannot speak.",
+o:["Encourage cough","Airway maneuver","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Insufficient",
+B:"✔ Immediate airway",
+C:"❌ Scope",
+D:"❌ Delay"
+}},
+
+{q:"Oxygen disconnected.",
+o:["Reconnect","Call physician","Document","Wait"],
+a:"A",
+r:{
+A:"✔ Immediate correction",
+B:"❌ Scope",
+C:"❌ Delay",
+D:"❌ Delay"
+}},
+
+{q:"Hypotensive patient dizzy.",
+o:["Document","Reassess later","Elevate legs","Call physician"],
+a:"C",
+r:{
+A:"❌ Delay",
+B:"❌ Delay",
+C:"✔ Improve circulation",
+D:"❌ Scope"
+}},
+
+{q:"IV site swollen cool.",
+o:["Continue IV","Stop IV","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Unsafe",
+B:"✔ Infiltration management",
+C:"❌ Scope",
+D:"❌ Delay"
+}},
+
+{q:"Child high fever.",
+o:["Wait","Cooling measures","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ Immediate intervention",
+C:"❌ Scope",
+D:"❌ Delay"
+}},
+
+{q:"Patient falls.",
+o:["Document","Assess injury","Call physician","Ignore"],
+a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ Assess first",
+C:"❌ Scope",
+D:"❌ Unsafe"
+}},
+
+{q:"Medication wrong dose noticed.",
+o:["Give anyway","Hold medication","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Unsafe",
+B:"✔ Prevent error",
+C:"❌ Scope",
+D:"❌ Delay"
+}},
+
+{q:"Chest pain patient.",
+o:["Wait ECG","Give oxygen","Document","Call physician"],
+a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ Immediate support",
+C:"❌ Delay",
+D:"❌ Scope"
+}},
+
+{q:"Seizure occurs.",
+o:["Document","Protect airway","Call physician","Reassess"],
+a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ Safety first",
+C:"❌ Scope",
+D:"❌ Delay"
+}},
+
+{q:"Assistant reports abnormal vitals.",
+o:["Document","Recheck","Call physician","Ignore"],
+a:"B",
+r:{
+A:"❌ Delay",
+B:"✔ Validate",
+C:"❌ Scope",
+D:"❌ Unsafe"
+}},
+
+{q:"Patient anxious pre-op.",
+o:["Ignore","Reassure","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Unsafe",
+B:"✔ Supportive care",
+C:"❌ Scope",
+D:"❌ Delay"
+}},
+
+{q:"Medication expired.",
+o:["Give","Replace medication","Call physician","Document"],
+a:"B",
+r:{
+A:"❌ Unsafe",
+B:"✔ Correct action",
+C:"❌ Scope",
+D:"❌ Delay"
+}}
+
+];
 
 // ================= RENDER =================
 function render(){
-const q=getAdaptiveQuestion();
+const q = bank[current];
 
-let html=`<div class="question">
-<p><strong>Q${index+1}</strong>: ${q.q}</p>`;
+let html = `<div class="question">
+<p><strong>Question ${current+1}</strong><br>${q.q}</p>`;
 
 q.o.forEach((opt,i)=>{
 const L=["A","B","C","D"][i];
@@ -145,77 +250,39 @@ html+=`<button onclick="submitAnswer()">Submit</button>
 <div id="feedback"></div>
 </div>`;
 
-document.getElementById("quiz").innerHTML=html;
-window.currentQ=q;
+document.getElementById("quiz").innerHTML = html;
 }
 
 // ================= SUBMIT =================
 function submitAnswer(){
-const sel=document.querySelector('input[name="q"]:checked');
+const sel = document.querySelector('input[name="q"]:checked');
 if(!sel) return;
 
-const fb=document.getElementById("feedback");
-const q=window.currentQ;
+const fb = document.getElementById("feedback");
+const q = bank[current];
 
-if(sel.value===q.a){
-score++;
+if(sel.value === q.a){
 fb.className="feedback correct";
 fb.innerHTML="✔ Correct<br>"+q.r[sel.value];
 }else{
 fb.className="feedback incorrect";
 fb.innerHTML="❌ Incorrect<br>"+q.r[sel.value];
-
-const tag=q.e[sel.value];
-if(tag && errors[tag]!==undefined) errors[tag]++;
 }
 
-// FULL rationale
+// show all rationale
 fb.innerHTML+="<hr>";
 for(let k in q.r){
 fb.innerHTML+=q.r[k]+"<br>";
 }
 
-index++;
+current++;
 
-updateAnalytics();
-
-setTimeout(render,1500);
+if(current < bank.length){
+setTimeout(render,2000);
+}else{
+setTimeout(()=>{document.body.innerHTML="<h2>Test Finished</h2>";},2000);
 }
-
-// ================= ANALYTICS =================
-function updateAnalytics(){
-
-let prediction="BORDERLINE";
-
-if(errors.ABC>1) prediction="HIGH RISK FAIL (ABC)";
-else if(errors.SCOPE>5) prediction="HIGH RISK FAIL (Scope)";
-else if(errors.DELAY>10) prediction="HIGH RISK FAIL (Delay)";
-else if(score>70) prediction="READY";
-
-document.getElementById("analytics").innerHTML=`
-<h3>Trainer Panel</h3>
-<p>Score: ${score}</p>
-<p>Delay: ${errors.DELAY}</p>
-<p>Scope: ${errors.SCOPE}</p>
-<p>ABC: ${errors.ABC}</p>
-<p><strong>Prediction: ${prediction}</strong></p>
-`;
 }
-
-// ================= TIMER =================
-let time=180;
-setInterval(()=>{
-time--;
-document.getElementById("timer").innerText=time;
-
-if(time<=0){
-document.body.innerHTML=`
-<h2>Finished</h2>
-<p>Score: ${score}</p>
-<p>Delay:${errors.DELAY} Scope:${errors.SCOPE} ABC:${errors.ABC}</p>
-`;
-}
-},1000);
 
 // INIT
 render();
